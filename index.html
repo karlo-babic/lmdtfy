@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Let Me Do That For You</title>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --bg: #F9FAFB;
+            --text: #111827;
+            --box-bg: #FFFFFF;
+            --border: #D1D5DB;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Viewer Area (Always visible, centered) */
+        #viewer-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 600px;
+            padding: 40px 20px;
+            box-sizing: border-box;
+            flex-grow: 1;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            font-weight: 800;
+            text-align: center;
+        }
+
+        h1 span {
+            background: linear-gradient(to right, #4F46E5, #EC4899);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .search-wrapper {
+            width: 100%;
+            position: relative;
+            margin-bottom: 2rem;
+        }
+
+        #search-box {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 1.2rem;
+            border: 2px solid var(--border);
+            border-radius: 9999px;
+            outline: none;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            box-sizing: border-box;
+            background: white;
+        }
+
+        #search-box:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: white;
+            background-color: var(--primary);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        /* Creator Panel (Hidden in Viewer Mode) */
+        #creator-panel {
+            width: 100%;
+            max-width: 600px;
+            background: var(--box-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-sizing: border-box;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .creator-title {
+            margin-top: 0;
+            font-size: 1.2rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        .help-text {
+            font-size: 0.8rem;
+            color: #6B7280;
+            margin-top: 4px;
+            display: block;
+        }
+
+        #link-container {
+            margin-top: 15px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border);
+        }
+
+        #generated-link {
+            padding: 10px;
+            background: #F3F4F6;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            width: 100%;
+            word-break: break-all;
+            font-family: monospace;
+            box-sizing: border-box;
+        }
+
+        /* Animation Overlays */
+        #message-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            z-index: 10000;
+        }
+
+        #cursor {
+            position: fixed;
+            top: 100%;
+            left: 50%;
+            width: 24px;
+            height: 36px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='36' viewBox='0 0 24 36'%3E%3Cpath fill='%23000' stroke='%23FFF' stroke-width='1.5' d='M1 1l16 16h-7l5 11-4 2-5-11-6 6z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-size: contain;
+            z-index: 9999;
+            pointer-events: none;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="viewer-area">
+        <h1>Let Me <span id="display-action">...</span> That For You</h1>
+        
+        <div class="search-wrapper">
+            <input type="text" id="search-box" autocomplete="off" disabled>
+        </div>
+
+        <div class="buttons">
+            <button id="btn-search">Let Me ... That</button>
+        </div>
+    </div>
+
+    <div id="creator-panel">
+        <h3 class="creator-title">Link Creator</h3>
+        
+        <div class="form-group">
+            <label>Action Word</label>
+            <input type="text" id="in-action" placeholder="e.g., Wikipedia, Google, StackOverflow, LLM">
+        </div>
+
+        <div class="form-group">
+            <label>Text to Type</label>
+            <input type="text" id="in-text" placeholder="e.g., wikipedia giraffes">
+        </div>
+
+        <div class="form-group">
+            <label>Target URL</label>
+            <input type="text" id="in-url" placeholder="e.g., https://en.wikipedia.org/wiki/Giraffe">
+            <small class="help-text">For search pages, use <b>{q}</b> where the query should go (e.g., <i>https://google.com/search?q={q}</i>)</small>
+        </div>
+
+        <div class="form-group">
+            <label>Highlight Text (Optional)</label>
+            <input type="text" id="in-highlight" placeholder="e.g., giraffes can and do feed up to 4.5 m">
+            <small class="help-text">Automatically scrolls to and highlights this specific text on the page.</small>
+        </div>
+
+        <button id="btn-generate" style="width: 100%;">Generate Link</button>
+
+        <div id="link-container">
+            <label>Share this link:</label>
+            <input type="text" id="generated-link" readonly>
+            <button id="btn-copy" style="background-color: var(--text);">Copy Link</button>
+        </div>
+    </div>
+
+    <div id="cursor"></div>
+    <div id="message-overlay">Was that so hard?</div>
+
+    <script>
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        // Obfuscation (+1 Shift)
+        function encodeData(obj) {
+            const str = JSON.stringify(obj);
+            let shifted = "";
+            for (let i = 0; i < str.length; i++) {
+                shifted += String.fromCharCode(str.charCodeAt(i) + 1);
+            }
+            return encodeURIComponent(shifted);
+        }
+
+        function decodeData(str) {
+            try {
+                let unescaped = decodeURIComponent(str);
+                let unshifted = "";
+                for (let i = 0; i < unescaped.length; i++) {
+                    unshifted += String.fromCharCode(unescaped.charCodeAt(i) - 1);
+                }
+                return JSON.parse(unshifted);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // Elements
+        const displayAction = document.getElementById('display-action');
+        const searchBox = document.getElementById('search-box');
+        const btnSearch = document.getElementById('btn-search');
+        
+        const creatorPanel = document.getElementById('creator-panel');
+        const inAction = document.getElementById('in-action');
+        const inText = document.getElementById('in-text');
+        const inUrl = document.getElementById('in-url');
+        const inHighlight = document.getElementById('in-highlight');
+        
+        const btnGenerate = document.getElementById('btn-generate');
+        const linkContainer = document.getElementById('link-container');
+        const generatedLink = document.getElementById('generated-link');
+        const btnCopy = document.getElementById('btn-copy');
+        
+        const cursor = document.getElementById('cursor');
+        const messageOverlay = document.getElementById('message-overlay');
+
+        // Check URL for payload
+        const urlParams = new URLSearchParams(window.location.search);
+        const rawId = urlParams.get('id');
+        const payload = rawId ? decodeData(rawId) : null;
+
+        if (payload && payload.a && payload.u) {
+            // VIEWER MODE
+            creatorPanel.style.display = 'none'; // Hide creator tools
+            displayAction.innerText = payload.a;
+            btnSearch.innerText = `Let Me ${payload.a} That`;
+            
+            // Start sequence
+            runAnimation(payload);
+        } else {
+            // CREATOR MODE
+            searchBox.disabled = true;
+            searchBox.placeholder = "Live preview of the animation...";
+
+            // Live preview updating for Action Word
+            inAction.addEventListener('input', () => {
+                const val = inAction.value.trim() || '...';
+                displayAction.innerText = val;
+                btnSearch.innerText = `Let Me ${val} That`;
+            });
+
+            // Live preview updating for Text to Type
+            inText.addEventListener('input', () => {
+                searchBox.value = inText.value;
+            });
+
+            btnGenerate.addEventListener('click', () => {
+                const act = inAction.value.trim();
+                const txt = inText.value.trim();
+                const urlVal = inUrl.value.trim();
+                const hl = inHighlight.value.trim();
+
+                if (!act || !urlVal) {
+                    alert("Action Word and Target URL are required!");
+                    return;
+                }
+
+                // If they used {q}, they must provide text to type
+                if (urlVal.includes('{q}') && !txt) {
+                    alert("Because you used {q} in the URL, you must provide 'Text to Type'.");
+                    return;
+                }
+
+                const dataObj = { a: act, q: txt, u: urlVal };
+                if (hl) dataObj.h = hl;
+
+                const url = new URL(window.location.href);
+                url.searchParams.set('id', encodeData(dataObj));
+                generatedLink.value = url.toString();
+                linkContainer.style.display = 'flex';
+            });
+
+            btnCopy.addEventListener('click', () => {
+                generatedLink.select();
+                document.execCommand('copy');
+                btnCopy.innerText = "Copied!";
+                setTimeout(() => btnCopy.innerText = "Copy Link", 2000);
+            });
+        }
+
+        // Logic to construct the final URL based on rules
+        function performRedirect(payload) {
+            let finalUrl = payload.u;
+            
+            // Replace {q} if it exists
+            if (finalUrl.includes('{q}')) {
+                finalUrl = finalUrl.replace('{q}', encodeURIComponent(payload.q));
+            }
+
+            // Append Text Fragment if highlight exists
+            if (payload.h) {
+                finalUrl += `#:~:text=${encodeURIComponent(payload.h)}`;
+            }
+
+            window.location.href = finalUrl;
+        }
+
+        // The Animation Sequence
+        async function runAnimation(payload) {
+            cursor.style.display = 'block';
+            
+            // Start cursor slightly off screen bottom-right
+            cursor.style.left = (window.innerWidth * 0.8) + 'px';
+            cursor.style.top = (window.innerHeight + 50) + 'px';
+            
+            await sleep(500);
+
+            // Move to search box
+            cursor.style.transition = 'all 1.5s cubic-bezier(0.25, 1, 0.5, 1)';
+            const boxRect = searchBox.getBoundingClientRect();
+            cursor.style.left = (boxRect.left + (boxRect.width / 2)) + 'px';
+            cursor.style.top = (boxRect.top + (boxRect.height / 2)) + 'px';
+
+            await sleep(1600);
+
+            // Simulate Click
+            cursor.style.transform = 'scale(0.8)';
+            await sleep(150);
+            cursor.style.transform = 'scale(1)';
+            searchBox.disabled = false;
+            searchBox.focus();
+            
+            await sleep(500);
+
+            // Type text (if provided)
+            if (payload.q) {
+                for (let i = 0; i < payload.q.length; i++) {
+                    searchBox.value += payload.q.charAt(i);
+                    await sleep(50 + Math.random() * 100);
+                }
+            }
+
+            await sleep(600);
+
+            // Move to button
+            cursor.style.transition = 'all 1s cubic-bezier(0.25, 1, 0.5, 1)';
+            const btnRect = btnSearch.getBoundingClientRect();
+            cursor.style.left = (btnRect.left + (btnRect.width / 2)) + 'px';
+            cursor.style.top = (btnRect.top + (btnRect.height / 2)) + 'px';
+
+            await sleep(1100);
+
+            // Simulate Click on Button
+            cursor.style.transform = 'scale(0.8)';
+            btnSearch.style.backgroundColor = 'var(--primary-hover)';
+            await sleep(150);
+            cursor.style.transform = 'scale(1)';
+            btnSearch.style.backgroundColor = 'var(--primary)';
+
+            await sleep(300);
+
+            // Show Snarky Overlay
+            messageOverlay.style.opacity = '1';
+            
+            await sleep(1000);
+
+            // Redirect
+            performRedirect(payload);
+        }
+    </script>
+</body>
+</html>
